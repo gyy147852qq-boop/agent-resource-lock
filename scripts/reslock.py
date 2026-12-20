@@ -103,6 +103,31 @@ if os.name == "nt":
 
 else:
 
+    def _is_zombie(pid):
+        """A killed-but-not-yet-reaped process still answers kill(pid, 0).
+        Treat zombies as dead so a SIGKILLed wrapper cannot hold a lease forever."""
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as f:
+                data = f.read()
+            rp = data.rfind(b")")
+            if rp != -1 and data[rp + 2:rp + 3] in (b"Z", b"X", b"x"):
+                return True
+        except OSError:
+            pass
+        if sys.platform == "darwin":
+            try:
+                out = subprocess.run(
+                    ["ps", "-o", "stat=", "-p", str(pid)],
+                    capture_output=True,
+                    text=True,
+                    timeout=3,
+                ).stdout.strip()
+                if out[:1] == "Z":
+                    return True
+            except Exception:
+                pass
+        return False
+
     def pid_alive(pid):
         """True if a process with this pid currently exists (POSIX)."""
         try:
@@ -116,10 +141,10 @@ else:
         except ProcessLookupError:
             return False
         except PermissionError:
-            return True
+            return not _is_zombie(pid)
         except OSError:
             return False
-        return True
+        return not _is_zombie(pid)
 
     def phy_ram_mb():
         try:

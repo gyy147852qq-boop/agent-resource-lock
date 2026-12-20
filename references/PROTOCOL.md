@@ -70,7 +70,7 @@
 `pid_alive` 的实现：
 
 - Windows：`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `GetExitCodeProcess == STILL_ACTIVE`；打不开且错误码为 5（拒绝访问）视为存活，避免误抢别人（其他用户）的租约。**不使用 `os.kill(pid, 0)`**，Windows 上它可能直接把进程杀掉。
-- POSIX：`os.kill(pid, 0)`，`ProcessLookupError` 视为不存在，`PermissionError` 视为存在。
+- POSIX：`os.kill(pid, 0)`，`ProcessLookupError` 视为不存在，`PermissionError` 视为存在；另外额外排除 zombie（Linux 读 `/proc/<pid>/stat` 状态字段为 `Z`/`X`，macOS 用 `ps -o stat=`），因为被 SIGKILL 但父进程尚未回收的僵尸进程仍然会响应 `kill(pid, 0)`，不排除的话它会一直占着 run 租约。
 
 ## 原子性与互斥
 

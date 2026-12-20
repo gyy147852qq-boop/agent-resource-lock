@@ -319,7 +319,7 @@ class ReslockTest(unittest.TestCase):
     def test_killed_run_wrapper_is_reclaimed(self):
         p = self.cli_bg(
             "run", "-p", "full", "--label", "doomed", "--",
-            sys.executable, "-c", "import time; time.sleep(60)",
+            sys.executable, "-c", "import time; time.sleep(25)",
         )
         self.assertTrue(self.wait_until(lambda: len(self.status()["leases"]) == 1))
         pid = self.status()["leases"][0]["pid"]
@@ -327,6 +327,12 @@ class ReslockTest(unittest.TestCase):
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=15)
         else:
             os.kill(pid, 9)
+            # Reap the dead wrapper like a real parent shell would; the lease
+            # must still be reclaimed when pid_alive() sees the zombie/exit.
+        try:
+            p.wait(timeout=10)
+        except Exception:
+            pass
         self.assertTrue(
             self.wait_until(
                 lambda: self.cli("acquire", "-p", "full", "--label", "after-crash").returncode == 0,

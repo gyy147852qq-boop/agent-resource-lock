@@ -42,7 +42,7 @@ reslock 的做法是**显式声明资源 + 共享文件账本 + 自动过期**�
 - `history.jsonl` 占用流水：谁在什么时候拿了什么、跑了多久、退出码多少、哪条租约过期被回收；
 - 纯 ASCII 的 CLI 输出和明确的退出码，方便任何 Agent 解析；`status --json` 给程序用；
 - `run --timeout N` 可给单条命令设上限，到点只杀**自己的**进程树（Windows 用 `taskkill /T`，POSIX 用进程组）；
-- 自带 19 个端到端测试，GitHub Actions 三平台跑（Linux / Windows / macOS × Python 3.8 / 3.11 / 3.13）。
+- 自带 19 个端到端测试，GitHub Actions 三平台跑（Linux / Windows / macOS × Python 3.10 / 3.12 / 3.13）。
 
 ## 安装
 
