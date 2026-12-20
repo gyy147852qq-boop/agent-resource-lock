@@ -10,9 +10,22 @@ if [ "$SRC" -ef "$DEST" ]; then
   echo "Source and destination are the same directory, nothing to do: $DEST"
   exit 0
 fi
-for item in SKILL.md README.md LICENSE scripts references examples; do
-  if [ -e "$SRC/$item" ]; then
-    cp -R "$SRC/$item" "$DEST/"
+
+# Copy file by file, overwriting in place.  Never `cp -R src/dir dest/dir`
+# onto an existing directory: that nests a second copy (scripts/scripts/...).
+for file in SKILL.md README.md LICENSE; do
+  if [ -f "$SRC/$file" ]; then
+    cp -f "$SRC/$file" "$DEST/$file"
+  fi
+done
+for dir in scripts references examples; do
+  if [ -d "$SRC/$dir" ]; then
+    mkdir -p "$DEST/$dir"
+    for f in "$SRC/$dir/"*; do
+      if [ -f "$f" ]; then
+        cp -f "$f" "$DEST/$dir/$(basename "$f")"
+      fi
+    done
   fi
 done
 chmod +x "$DEST/scripts/reslock.py" "$DEST/scripts/reslock.sh" 2>/dev/null || true
