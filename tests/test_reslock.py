@@ -103,7 +103,7 @@ class ReslockTest(unittest.TestCase):
     # -- tests ------------------------------------------------------------- #
     def test_status_json_shape(self):
         s = self.status()
-        self.assertEqual(s["version"], "2.0.1")
+        self.assertEqual(s["version"], "2.2.0")
         self.assertEqual(s["resources"]["cpu"]["capacity"], 100)
         self.assertEqual(s["resources"]["gpu"]["free"], 1.0)
         self.assertEqual(s["leases"], [])
