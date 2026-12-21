@@ -43,7 +43,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 EXIT_BUSY = 75
 EXIT_ERR = 2
 MUTEX_STALE_AGE = 30.0
@@ -363,17 +363,28 @@ class FileMutex:
 # --------------------------------------------------------------------------- #
 # ledger: leases/<id>.json and queue/<id>.json (one file per record)
 # --------------------------------------------------------------------------- #
-def load_records(folder):
+def load_records(folder, attempts=5):
+    """Read every record file; retry briefly on transient read errors.
+
+    On Windows a reader that opens a file at the exact moment another process
+    replaces it can get PermissionError(13).  Silently skipping that file would
+    hide a live lease from the capacity check, so retry instead of skipping.
+    """
     out = []
     try:
         files = list(folder.glob("*.json"))
     except OSError:
         return out
     for f in files:
-        try:
-            d = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        d = None
+        for i in range(attempts):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+                break
+            except FileNotFoundError:
+                break  # released between glob and read
+            except (OSError, ValueError):
+                time.sleep(0.05 * (i + 1))
         if isinstance(d, dict) and d.get("id") and isinstance(d.get("needs"), dict) and "pid" in d:
             out.append(d)
     return out

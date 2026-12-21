@@ -15,7 +15,7 @@
 - 租约跟 `reslock run` 包装进程同生共死：进程结束自动释放，进程被强杀/断电后，下一次 `status`/`run` 自动按 pid 回收；没有心跳、没有 TTL、没有手动锁。
 - 需求就是几个带容量的资源池：`cpu`（0–100%）、`gpu`（1 槽）、`ram`（MB，默认物理内存 50%）；配置里没定义的名字（如 `-r blender`）= 独占锁。
 - 排队先来后到（FIFO）：后来的非阻塞请求不能插队，避免饿死。
-- 跨进程互斥用原子 `mkdir`，写文件用临时文件 + `os.replace`；零第三方依赖，单文件 Python 3.8+。
+- 跨进程互斥用原子 `mkdir`，写文件用临时文件 + `os.replace`；读取记录遇到短暂的 `PermissionError`（Windows 上另一进程正在替换该文件时会出现）会重试而不是跳过，避免活着的租约被瞬时看不见。零第三方依赖，单文件 Python 3.8+。
 
 命令：`status`、`run`、`config` 三个。相比 v1 去掉了 `acquire/renew/release/reap/history/doctor`、手动租约、心跳线程、TTL、`--ttl`、`--timeout`，脚本从约 1260 行减到约 750 行，文档从 6 份减到 2 份。旧版 `run`/`status` 用法和预设名完全兼容。
 
@@ -33,7 +33,7 @@ bash：`python3 scripts/reslock.py ...`
 `status` 输出示例：
 
 ```
-reslock 2.0.0  state=C:\Users\Administrator\AppData\Local\AgentResourceLock
+reslock 2.0.1  state=C:\Users\Administrator\AppData\Local\AgentResourceLock
 RESOURCES
   cpu   [##########]  100/100  <- a1b2c3d4e5f6(ForestHDRP-扩建渲染)
   gpu   [##########]  1/1  <- a1b2c3d4e5f6(ForestHDRP-扩建渲染)
@@ -99,7 +99,7 @@ Copy-Item scripts\reslock.py, scripts\reslock.cmd "<skills>\agent-resource-lock\
 python -m unittest discover -s tests -v
 ```
 
-13 个端到端测试覆盖：退出码透传、容量占用与释放、加权 CPU 池、全有或全无、隐式独占锁、FIFO 排队、等待超时、包装进程被强杀（含 POSIX 僵尸进程）自动回收、自动清理过期记录、参数校验等。GitHub Actions 在 Linux / Windows / macOS × Python 3.10 / 3.12 / 3.13 上运行。
+14 个端到端测试覆盖：退出码透传、容量占用与释放、加权 CPU 池、全有或全无、隐式独占锁、FIFO 排队、等待超时、包装进程被强杀（含 POSIX 僵尸进程）自动回收、自动清理过期记录、读取瞬时错误重试、参数校验等。GitHub Actions 在 Linux / Windows / macOS × Python 3.10 / 3.12 / 3.13 上运行。
 
 ## 仓库结构
 

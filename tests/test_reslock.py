@@ -103,7 +103,7 @@ class ReslockTest(unittest.TestCase):
     # -- tests ------------------------------------------------------------- #
     def test_status_json_shape(self):
         s = self.status()
-        self.assertEqual(s["version"], "2.0.0")
+        self.assertEqual(s["version"], "2.0.1")
         self.assertEqual(s["resources"]["cpu"]["capacity"], 100)
         self.assertEqual(s["resources"]["gpu"]["free"], 1.0)
         self.assertEqual(s["leases"], [])
@@ -244,6 +244,31 @@ class ReslockTest(unittest.TestCase):
         self.assertEqual(self.cli("run", "--need", "cpu=abc", "--", PY, "-c", "pass").returncode, 2)
         self.assertEqual(self.cli("run", "-p", "cpu40", "--").returncode, 2)
         self.assertEqual(self.cli("acquire", "-p", "cpu40").returncode, 2)  # v1 command removed
+
+    def test_load_records_retries_transient_read_error(self):
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("reslock_mod", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        folder = Path(self.tmp) / "leases"
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / "abc123.json"
+        f.write_text(json.dumps({"id": "abc123", "pid": os.getpid(),
+                                 "needs": {"cpu": 100.0}, "label": "h"}), encoding="utf-8")
+        real_read = Path.read_text
+        calls = {"n": 0}
+
+        def flaky(path_self, *a, **kw):
+            if path_self.name == "abc123.json" and calls["n"] < 2:
+                calls["n"] += 1
+                raise PermissionError(13, "simulated Windows replace window")
+            return real_read(path_self, *a, **kw)
+
+        with mock.patch.object(Path, "read_text", flaky):
+            got = mod.load_records(folder)
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual([r["id"] for r in got], ["abc123"])
 
     def test_config_command(self):
         r = self.cli("config")
